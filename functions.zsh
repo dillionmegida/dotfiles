@@ -170,3 +170,5 @@ function patch() {
 function size() {
     du -sh "$@"
 }
+
+yaml() { python3 "$DOTFILES/scripts/yaml.py" "$@"; }
