@@ -1,3 +1,58 @@
+# Remove the old alias when reloading an existing shell.
+unalias c 2>/dev/null
+
+# Copy a file's contents or stdin to the system clipboard.
+function c() {
+    if (( $# > 1 )); then
+        print -u2 'Usage: c [file]  (or: command | c)'
+        return 1
+    fi
+
+    # SSH has no local display; ask the client terminal to set its clipboard.
+    if [[ -n "$SSH_TTY" || -n "$SSH_CONNECTION" || -n "$SSH_CLIENT" ]]; then
+        if ! (( $+commands[base64] )); then
+            print -u2 'c: base64 is required for clipboard copying over SSH.'
+            return 1
+        fi
+        local encoded
+        if (( $# == 1 )); then
+            encoded=$(base64 < "$1") || return
+        else
+            encoded=$(base64) || return
+        fi
+        encoded=${encoded//$'\n'/}
+        encoded=${encoded//$'\r'/}
+        if [[ -n "$TMUX" ]]; then
+            printf '\033Ptmux;\033\033]52;c;%s\a\033\\' "$encoded" > /dev/tty
+        else
+            printf '\033]52;c;%s\a' "$encoded" > /dev/tty
+        fi || return $?
+        box "📋 Sent ${1:-stdin} to terminal clipboard (OSC 52)" >&2
+        return 0
+    fi
+
+    local -a clipboard
+    if [[ "$OSTYPE" == darwin* ]] && (( $+commands[pbcopy] )); then
+        clipboard=(pbcopy)
+    elif [[ -n "$WAYLAND_DISPLAY" ]] && (( $+commands[wl-copy] )); then
+        clipboard=(wl-copy)
+    elif [[ -n "$DISPLAY" ]] && (( $+commands[xclip] )); then
+        clipboard=(xclip -selection clipboard)
+    elif [[ -n "$DISPLAY" ]] && (( $+commands[xsel] )); then
+        clipboard=(xsel --clipboard --input)
+    else
+        print -u2 'c: no clipboard tool available; use pbcopy on macOS, wl-copy on Wayland, or xclip/xsel on X11 (requires a graphical session).'
+        return 1
+    fi
+
+    if (( $# == 1 )); then
+        "${clipboard[@]}" < "$1"
+    else
+        "${clipboard[@]}"
+    fi || return $?
+    box "📋 Copied ${1:-stdin} to clipboard" >&2
+}
+
 function delb() {
     # support multiline paste: collect all args or stdin
     if [[ ! -t 0 ]]; then
@@ -171,4 +226,4 @@ function size() {
     du -sh "$@"
 }
 
-yaml() { python3 "$DOTFILES/scripts/yaml.py" "$@"; }
+yaml() { python3 "$DOTFILES_DIR/dotfiles/scripts/yaml.py" "$@"; }

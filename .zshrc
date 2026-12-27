@@ -50,7 +50,6 @@ alias nid="npm install -D"
 alias nu="npm uninstall"
 alias nt="npm test"
 
-alias c="pbcopy"
 alias arg="xargs"
 
 alias delete="rm -rf"

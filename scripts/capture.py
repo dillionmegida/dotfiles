@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import subprocess
 import sys
 import os
@@ -9,82 +10,55 @@ from boxprint import box_top, box_bottom, box_line
 
 
 def main():
-    args = sys.argv[1:]
+    parser = argparse.ArgumentParser(
+        description="Run a command and print its combined stdout+stderr after it finishes.",
+        usage="capture [-o FILE] [-f] <command> [args...]",
+        epilog="Use -of FILE to save output and overwrite an existing file. Commands run in an interactive zsh shell.",
+    )
+    parser.add_argument("-o", "--output", type=Path, help="save output to FILE instead of printing", metavar="FILE")
+    parser.add_argument("-f", "--force", action="store_true", help="overwrite the output file")
+    parser.add_argument("-of", "-fo", type=Path, dest="force_output", help="save output and overwrite FILE", metavar="FILE")
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="command to run")
+    args = parser.parse_args()
 
-    if args and args[0] in ("--help", "-h"):
-        box_top()
-        box_line("capture — run a command and save its output to a file")
-        box_line()
-        box_line("   Usage: capture [-f] <file> <command> [args...]")
-        box_line()
-        box_line("   -f    overwrite <file> if it already exists")
-        box_line("   Captures stdout+stderr from an interactive zsh shell.")
-        box_bottom()
-        return
-    
-    if not args:
-        box_top()
-        box_line("❌ Error: No arguments provided")
-        box_line()
-        box_line("   Usage: capture [-f] <file> <command> [args...]")
-        box_bottom()
-        sys.exit(1)
-    
-    force = "-f" in args
-    if force:
-        args = [arg for arg in args if arg != "-f"]
-    
-    if len(args) < 2:
-        box_top()
-        box_line("❌ Error: Missing required arguments")
-        box_line()
-        box_line("   Usage: capture [-f] <file> <command> [args...]")
-        box_bottom()
-        sys.exit(1)
-    
-    output_file = Path(args[0])
-    command = args[1:]
-    
-    if output_file.exists() and not force:
-        box_top()
-        box_line(f"❌ Error: '{output_file}' already exists")
-        box_line()
-        box_line("   Run with -f to overwrite")
-        box_bottom()
-        sys.exit(1)
-    
-    cmd_str = " ".join(command)
-    
-    box_top()
-    box_line(f"📝 Capturing: {cmd_str}")
-    
+    if args.command and args.command[0] == "--":
+        args.command.pop(0)
+    if not args.command:
+        parser.error("a command is required")
+    if args.output is not None and args.force_output is not None:
+        parser.error("use either -o or -of")
+    output_file = args.force_output if args.force_output is not None else args.output
+    force = args.force or args.force_output is not None
+    if force and output_file is None:
+        parser.error("-f requires -o FILE")
+
+    cmd_str = " ".join(args.command)
     try:
-        with open(output_file, "w") as f:
+        if output_file is None:
             result = subprocess.run(
                 ["zsh", "-i", "-c", cmd_str],
-                stdout=f,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True
             )
-        
-        file_size = output_file.stat().st_size
-        box_line()
-        box_line(f"   Output saved to '{output_file}' ({file_size} bytes)")
-        box_bottom()
-        
-        if result.returncode != 0:
-            sys.exit(result.returncode)
-            
-    except FileNotFoundError:
-        box_top()
-        box_line(f"❌ Error: Command not found: {command[0]}")
-        box_bottom()
-        sys.exit(127)
-    except Exception as e:
-        box_top()
-        box_line(f"❌ Error: {e}")
-        box_bottom()
-        sys.exit(1)
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+        else:
+            # Exclusive creation protects existing files unless overwrite was requested.
+            with output_file.open("wb" if force else "xb") as output:
+                result = subprocess.run(
+                    ["zsh", "-i", "-c", cmd_str],
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                )
+            box_top()
+            box_line(f"   Output saved to '{output_file}' ({output_file.stat().st_size} bytes)")
+            box_bottom()
+    except FileExistsError:
+        parser.exit(1, f"capture: '{output_file}' already exists; use -of to overwrite\n")
+    except OSError as error:
+        parser.exit(1, f"capture: {error}\n")
+
+    sys.exit(result.returncode)
 
 
 if __name__ == "__main__":
