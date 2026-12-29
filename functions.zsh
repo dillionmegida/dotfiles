@@ -1,11 +1,18 @@
 # Remove the old alias when reloading an existing shell.
 unalias c 2>/dev/null
 
-# Copy a file's contents or stdin to the system clipboard.
+# Copy a file, command output (including errors), or stdin to the clipboard.
 function c() {
-    if (( $# > 1 )); then
-        print -u2 'Usage: c [file]  (or: command | c)'
-        return 1
+    # A single existing file takes precedence over a command of the same name.
+    if (( $# > 0 )) && ! { (( $# == 1 )) && [[ -f "$1" ]]; }; then
+        local -a copy_status
+        "$@" 2>&1 | c
+        copy_status=("${pipestatus[@]}")
+        # Report clipboard failures first; otherwise preserve the command status.
+        if (( copy_status[2] != 0 )); then
+            return "${copy_status[2]}"
+        fi
+        return "${copy_status[1]}"
     fi
 
     # SSH has no local display; ask the client terminal to set its clipboard.
@@ -27,7 +34,7 @@ function c() {
         else
             printf '\033]52;c;%s\a' "$encoded" > /dev/tty
         fi || return $?
-        box "📋 Sent ${1:-stdin} to terminal clipboard (OSC 52)" >&2
+        printf '%s\n' "📋 Sent ${1:-stdin} to terminal clipboard (OSC 52)" | box >&2
         return 0
     fi
 
@@ -50,7 +57,7 @@ function c() {
     else
         "${clipboard[@]}"
     fi || return $?
-    box "📋 Copied ${1:-stdin} to clipboard" >&2
+    printf '%s\n' "📋 Copied ${1:-stdin} to clipboard" | box >&2
 }
 
 function delb() {
