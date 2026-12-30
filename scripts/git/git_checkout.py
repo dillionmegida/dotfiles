@@ -41,14 +41,19 @@ def is_exact_ref(arg):
 def fuzzy_match_branches(query):
     """Find local branches matching the query (substring, case-insensitive)."""
     result = subprocess.run(
-        ["git", "branch", "--list", f"*{query}*"],
+        ["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"],
         capture_output=True, text=True
     )
-    return [
-        line.strip().lstrip("* ").strip()
-        for line in result.stdout.splitlines()
-        if line.strip()
-    ]
+    q = query.lower()
+    return [b for b in result.stdout.splitlines() if q in b.lower()]
+
+
+def case_collisions(branches):
+    """Group branches whose names differ only by case."""
+    groups = {}
+    for b in branches:
+        groups.setdefault(b.lower(), []).append(b)
+    return [g for g in groups.values() if len(g) > 1]
 
 
 def main():
@@ -113,6 +118,12 @@ def main():
     box_line()
     for i, branch in enumerate(branches, 1):
         box_line(f"   {i:>2}.  {branch}")
+    collisions = case_collisions(branches)
+    if collisions:
+        box_line()
+        box_line("⚠️  These branches differ only by case:")
+        for group in collisions:
+            box_line(f"   • {'  vs  '.join(group)}")
     box_line()
     box_line("   Enter a number to checkout, or press Enter to cancel:")
     box_bottom()

@@ -12,6 +12,11 @@ if [[ -n "$SSH_CLIENT" || -n "$SSH_TTY" ]]; then
   PROMPT="🫣 [%m] $PROMPT"
 fi
 
+update_branch_name() {
+  BRANCH_NAME=$(git symbolic-ref --short -q HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+}
+precmd_functions+=(update_branch_name)
+
 # git aliases
 alias g="git"
 alias ga='python3 "$DOTFILES_DIR/dotfiles/scripts/git/git_add.py"'
@@ -91,3 +96,10 @@ export PATH="/Users/dillion/.codeium/windsurf/bin:$PATH"
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+#--- Sourced by GenAI renewal script ---#
+if [ -f "/Users/dillion/.genai-platform/env" ]; then
+  source "/Users/dillion/.genai-platform/env"
+  /bin/launchctl setenv GENAI_PLATFORM_API_KEY "$GENAI_PLATFORM_API_KEY" 2>/dev/null || true
+  /bin/launchctl setenv GENAI_PLATFORM_APIKEY  "$GENAI_PLATFORM_APIKEY" 2>/dev/null || true
+fi
+#--- End of Sourced by GenAI renewal script ---#

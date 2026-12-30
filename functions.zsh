@@ -233,4 +233,26 @@ function size() {
     du -sh "$@"
 }
 
+<<<<<<< Updated upstream
 yaml() { python3 "$DOTFILES_DIR/dotfiles/scripts/yaml.py" "$@"; }
+=======
+# Count files and directories in a directory (default: current, one level, incl. hidden). Use -r to recurse.
+function count() {
+    local recursive=false
+    if [[ "$1" == "-r" || "$1" == "--recursive" ]]; then
+        recursive=true
+        shift
+    fi
+    local dir="${1:-.}"
+    if [[ ! -d "$dir" ]]; then
+        echo "count: not a directory: $dir" >&2
+        return 1
+    fi
+    local depth=(-maxdepth 1)
+    [[ "$recursive" == true ]] && depth=()
+    local files=$(find "$dir" -mindepth 1 "${depth[@]}" -type f | wc -l | tr -d ' ')
+    local dirs=$(find "$dir" -mindepth 1 "${depth[@]}" -type d | wc -l | tr -d ' ')
+    echo "files: $files"
+    echo "dirs:  $dirs"
+}
+>>>>>>> Stashed changes

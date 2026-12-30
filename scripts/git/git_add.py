@@ -44,7 +44,7 @@ def find_matches(pattern, files):
 
 def git_add(files):
     result = subprocess.run(["git", "add"] + files, capture_output=True, text=True)
-    return result.returncode == 0
+    return result.returncode == 0, result.stderr.strip() or result.stdout.strip()
 
 
 def main():
@@ -96,6 +96,11 @@ def main():
         box_bottom()
         return
 
+    result = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True, text=True, check=True
+    )
+    repo_root = result.stdout.strip()
     to_add = []
 
     for pattern in args:
@@ -111,6 +116,12 @@ def main():
             box_line(f"🔍 No changed files matching: {pattern}")
             box_bottom()
             continue
+
+        # Status paths are root-relative, but git add uses the current directory.
+        matches = [
+            os.path.relpath(os.path.join(repo_root, path))
+            for path in matches
+        ]
 
         if len(matches) == 1:
             to_add.append(matches[0])
@@ -147,7 +158,8 @@ def main():
     if not to_add:
         return
 
-    if git_add(to_add):
+    success, error = git_add(to_add)
+    if success:
         box_top()
         box_line("✅ Added:")
         for f in to_add:
@@ -156,6 +168,10 @@ def main():
     else:
         box_top()
         box_line("❌ git add failed")
+        if error:
+            box_line()
+            for line in error.splitlines():
+                box_line(line)
         box_bottom()
         sys.exit(1)
 
