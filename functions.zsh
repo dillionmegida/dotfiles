@@ -233,9 +233,8 @@ function size() {
     du -sh "$@"
 }
 
-<<<<<<< Updated upstream
 yaml() { python3 "$DOTFILES_DIR/dotfiles/scripts/yaml.py" "$@"; }
-=======
+
 # Count files and directories in a directory (default: current, one level, incl. hidden). Use -r to recurse.
 function count() {
     local recursive=false
@@ -255,4 +254,3 @@ function count() {
     echo "files: $files"
     echo "dirs:  $dirs"
 }
->>>>>>> Stashed changes
